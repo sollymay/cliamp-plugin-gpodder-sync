@@ -914,46 +914,46 @@ function engine.logout()
 end
 
 function engine.sync()
-    if engine.syncing then return false, "sync already in progress" end
-    if not auth.username() then return false, "not configured; run 'gpodder-sync login <user> <pass>'" end
-    engine.syncing = true
     local results = {}
     local ok = true
-    -- Each step runs in pcall so a throwing step (e.g. an unexpected Lua error)
-    -- records a FAILED result instead of unwinding past `engine.syncing = false`,
-    -- which would lock sync into "already in progress" for the session.
-    local function step(label, fn)
-        local run_ok, s, msg = pcall(fn)
-        if not run_ok then
-            ok = false
-            table.insert(results, label .. " FAILED: " .. tostring(s))
-            return
-        end
-        if s then
-            table.insert(results, label .. ": " .. msg)
-        else
-            ok = false
-            table.insert(results, label .. " FAILED: " .. msg)
-        end
+    engine.syncing = true
+    cliamp.message("gpodder: syncing...")
+
+    local path = cliamp.track.path and cliamp.track.path() or nil
+    if path then
+        local pos = cliamp.player.position and cliamp.player.position() or 0
+        local dur = cliamp.player.duration and cliamp.player.duration() or 0
+        playback.report(path, pos, dur)
     end
+
+    local function step(label, fn)
+        local sok, msg = fn()
+        table.insert(results, label .. ": " .. tostring(msg))
+        if not sok then ok = false end
+    end
+
     local dev_ok, dev_result, dev_msg = pcall(device.register)
     if not dev_ok then
         ok = false
-        dev_msg = tostring(dev_msg)
+        dev_msg = tostring(dev_result)
     elseif dev_result == false then
         ok = false
     end
-    table.insert(results, "device: " .. dev_msg)
-    if subs.should_adopt() then
-        step("adopt", subs.adopt)
-    end
+    table.insert(results, "device: " .. tostring(dev_msg))
+
+    if subs.should_adopt() then step("adopt", subs.adopt) end
     step("pull", subs.pull)
     step("push", subs.push)
     step("playlist", playlist.sync_sources)
     step("actions", actions.pull)
     step("pending", actions.flush)
+
     engine.syncing = false
-    if ok then cliamp.message("gpodder: sync complete") end
+    if ok then
+        cliamp.message("gpodder: sync complete")
+    else
+        cliamp.message("gpodder: sync finished with errors")
+    end
     return ok, table.concat(results, "\n")
 end
 

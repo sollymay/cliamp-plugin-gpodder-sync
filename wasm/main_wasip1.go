@@ -1160,36 +1160,40 @@ func actionsMapEpisode(episode, feedURL string) {
 
 // ---------- playback ----------
 
-func playbackUpload(path string, position, total float64) {
+func playbackUpload(path string, position, total float64) (bool, string) {
 	if !configBool("scrobble", true) || path == "" {
-		return
+		return false, "scrobble disabled or no path"
 	}
 	// a few seconds in would overwrite another device's progress on the server
 	if position < resumeMinPos {
-		return
+		return false, "position < 15s"
 	}
 	feed := actionsFeedForPath(path)
 	if feed == "" {
-		return
+		return false, "episode not mapped to a synced feed"
 	}
 	_, errMsg := actionsUpload([]action{actionsBuild(feed, actionsEpisodeFor(path), position, total)})
 	if errMsg != "" {
 		_ = logWarn("position upload: " + errMsg)
-		return
+		return false, errMsg
 	}
 	_ = call("ui.message", map[string]any{"text": "gpodder: synced position " + trimFloat(position) + "s"}, nil)
 	_ = logInfo("position uploaded: " + trimFloat(position) + "s")
+	return true, ""
 }
 
-func playbackReport(path string, position, total float64) {
+func playbackReport(path string, position, total float64) (bool, string) {
 	if !configBool("scrobble", true) || path == "" {
-		return
+		return false, "scrobble disabled or no path"
 	}
 	feed := actionsRecord(path, position, total)
 	if feed == "" {
-		return
+		if position < resumeMinPos {
+			return false, "position < 15s"
+		}
+		return false, "episode not mapped to a synced feed"
 	}
-	playbackUpload(path, position, total)
+	return playbackUpload(path, position, total)
 }
 
 func playbackResumeTo(path string) {
@@ -1658,6 +1662,19 @@ func engineLogout() string {
 func engineSync() (bool, string) {
 	syncing = true
 	defer func() { syncing = false }()
+	uiMessage("gpodder: syncing...")
+	var messages []string
+	okAll := true
+	// upload current playback position first so manual sync includes current episode
+	if p := trackPath(); p != "" {
+		pos, dur := playerPositionDuration()
+		if ok, reason := playbackReport(p, pos, dur); ok {
+			messages = append(messages, "position: uploaded")
+		} else if reason != "" {
+			messages = append(messages, "position: "+reason)
+			_ = logInfo("position not uploaded: " + reason)
+		}
+	}
 	if !storeBool("device_registered") {
 		if _, msg := deviceRegister(); msg != "" {
 			_ = logInfo(msg)
@@ -1668,8 +1685,6 @@ func engineSync() (bool, string) {
 			_ = logInfo(msg)
 		}
 	}
-	var messages []string
-	okAll := true
 	for _, step := range []func() (bool, string){subsPull, subsPush, actionsFlush, actionsPull} {
 		ok, msg := step()
 		if msg != "" {
@@ -1685,6 +1700,8 @@ func engineSync() (bool, string) {
 	}
 	if okAll {
 		uiMessage("gpodder: sync complete")
+	} else {
+		uiMessage("gpodder: sync finished with errors")
 	}
 	return okAll, strings.Join(messages, " | ")
 }
