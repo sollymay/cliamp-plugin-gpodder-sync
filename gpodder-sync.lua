@@ -624,9 +624,15 @@ function playback.upload(path, position, total)
     if not position or position < RESUME.min_position then return end
     local feed = actions.feed_for_path(path)
     if not feed then return end
-    actions.upload({
+    local ok, err = actions.upload({
         actions.build(feed, actions.episode_for(path), position, total or 0),
     })
+    if not ok then
+        cliamp.log.warn("position upload: " .. tostring(err))
+        return
+    end
+    cliamp.message("gpodder: synced position " .. tostring(math.floor(position)) .. "s")
+    cliamp.log.info("position uploaded: " .. tostring(math.floor(position)) .. "s")
 end
 
 function playback.report(path, position, total)

@@ -1172,7 +1172,13 @@ func playbackUpload(path string, position, total float64) {
 	if feed == "" {
 		return
 	}
-	_, _ = actionsUpload([]action{actionsBuild(feed, actionsEpisodeFor(path), position, total)})
+	_, errMsg := actionsUpload([]action{actionsBuild(feed, actionsEpisodeFor(path), position, total)})
+	if errMsg != "" {
+		_ = logWarn("position upload: " + errMsg)
+		return
+	}
+	_ = call("ui.message", map[string]any{"text": "gpodder: synced position " + trimFloat(position) + "s"}, nil)
+	_ = logInfo("position uploaded: " + trimFloat(position) + "s")
 }
 
 func playbackReport(path string, position, total float64) {
