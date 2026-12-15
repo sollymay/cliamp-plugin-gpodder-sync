@@ -148,11 +148,12 @@ func handleKey(params json.RawMessage) (any, error) {
 	}
 	_ = json.Unmarshal(params, &p)
 	switch p.Key {
-	case "ctrl+g":
+	case "alt+g":
 		_, msg := engineSync()
 		_ = logInfo(msg)
+		_ = call("ui.message", map[string]any{"text": "gpodder: " + msg}, nil)
 		return nil, nil
-	case "ctrl+p":
+	case "alt+p":
 		_, msg := playlistSyncSources()
 		_ = call("ui.message", map[string]any{"text": msg}, nil)
 		_ = logInfo(msg)
@@ -1406,10 +1407,7 @@ func playlistSyncSources() (bool, string) {
 
 // ---------- download ----------
 
-func downloadBaseDir() string {
-	if v := configGet("download_dir"); v != "" {
-		return v
-	}
+func defaultDownloadBaseDir() string {
 	home, _ := os.UserHomeDir()
 	if home == "" {
 		home = os.Getenv("HOME")
@@ -1418,6 +1416,13 @@ func downloadBaseDir() string {
 		home = "."
 	}
 	return filepath.Join(home, ".local", "share", "cliamp", "podcasts")
+}
+
+func downloadBaseDir() string {
+	if v := strings.TrimSpace(configGet("download_dir")); v != "" {
+		return v
+	}
+	return defaultDownloadBaseDir()
 }
 
 func downloadDestDir(feedURL string) string {
@@ -1481,7 +1486,13 @@ func downloadStart(episodeURL, feedURL string) (bool, string) {
 	}
 	dir := downloadDestDir(feedURL)
 	if err := call("fs.mkdir", map[string]any{"path": dir}, nil); err != nil {
-		_ = logWarn("mkdir failed: " + err.Error())
+		_ = logWarn("mkdir failed for " + dir + ": " + err.Error())
+		// fallback to default location (also handles macOS-style paths configured on Linux)
+		fallback := defaultDownloadBaseDir()
+		dir = filepath.Join(fallback, sanitize(playlistTitleFor(feedURL)))
+		if err2 := call("fs.mkdir", map[string]any{"path": dir}, nil); err2 != nil {
+			_ = logWarn("mkdir fallback failed for " + dir + ": " + err2.Error())
+		}
 	}
 	name := fileNameFromURL(episodeURL)
 	out := filepath.Join(dir, name)
@@ -1511,20 +1522,20 @@ func downloadStart(episodeURL, feedURL string) (bool, string) {
 	var res struct {
 		ID int `json:"id"`
 	}
-	err := call("exec.run", map[string]any{"binary": tool, "args": args}, &res)
+	err := call("exec.run", map[string]any{"binary": tool, "args": args, "timeout": 1800}, &res)
 	if err != nil {
 		// fallback to the other tool
 		if tool == "yt-dlp" {
 			out2 := filepath.Join(dir, "cliamp-"+strconv.FormatInt(time.Now().Unix(), 10)+".mp3")
 			args2 := []string{"-L", "--fail", "--silent", "--show-error", "--max-time", "600", "-o", out2, episodeURL}
 			var res2 struct{ ID int `json:"id"` }
-			if err2 := call("exec.run", map[string]any{"binary": "curl", "args": args2}, &res2); err2 == nil {
+			if err2 := call("exec.run", map[string]any{"binary": "curl", "args": args2, "timeout": 1800}, &res2); err2 == nil {
 				job.Mode = "curl"
 				job.Outtmpl = out2
 				res = res2
 				err = nil
 			} else {
-				return false, "download failed to start (" + tool + "): " + err.Error()
+				return false, "download failed to start (" + tool + "): " + err.Error() + " (fallback curl: " + err2.Error() + ")"
 			}
 		} else {
 			return false, "download failed to start (" + tool + "): " + err.Error()
@@ -1920,6 +1931,7 @@ func cmdStatus() string {
 		"pending_add: " + strconv.Itoa(len(storeStringSlice("pending_add"))),
 		"pending_remove: " + strconv.Itoa(len(storeStringSlice("pending_remove"))),
 		"pending_actions: " + strconv.Itoa(len(storeActionsQueue())),
+		"download_dir: " + downloadBaseDir(),
 		"runtime: wasm",
 	}, "\n")
 }

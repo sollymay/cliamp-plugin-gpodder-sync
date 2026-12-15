@@ -39,8 +39,8 @@
     "status"
   ],
   "keys": {
-    "ctrl+g": "gpodder: sync",
-    "ctrl+p": "gpodder: podcasts",
+    "alt+g": "gpodder: sync",
+    "alt+p": "gpodder: podcasts",
     "alt+d": "gpodder: download & play current"
   },
   "fields": [

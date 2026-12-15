@@ -1195,12 +1195,13 @@ end)
 
 
 -- cliamp wiring: keybinds
-p:bind("ctrl+g", "gpodder: sync", function()
+p:bind("alt+g", "gpodder: sync", function()
     local ok, msg = engine.sync()
+    cliamp.message("gpodder: " .. msg)
     cliamp.log.info(msg)
 end)
 
-p:bind("ctrl+p", "gpodder: podcasts", function()
+p:bind("alt+p", "gpodder: podcasts", function()
     local ok, msg = playlist.sync_sources()
     cliamp.message(msg)
     cliamp.log.info(msg)

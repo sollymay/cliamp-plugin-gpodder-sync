@@ -1,74 +1,49 @@
 # cliamp-plugin-gpodder-sync
 
-A [cliamp](https://docs.cliamp.stream/docs/cliamp/lua-plugins) plugin that connects cliamp to
-[gpodder.net](https://gpodder.net) — or any [gPodder API 2](https://gpoddernet.readthedocs.io/en/latest/api/)
-compatible server — so your podcast subscriptions and listening position follow you across devices.
+A [cliamp](https://github.com/bjarneo/cliamp) plugin that syncs podcasts with
+[gpodder.net](https://gpodder.net) (or any
+[gPodder API 2](https://gpoddernet.readthedocs.io/en/latest/api/) compatible server).
 
-Compatible with **cliamp 2.5 (Lua plugin)** and **cliamp 3.0+ (WebAssembly plugin)**.
-This repo ships both formats with the same plugin ID (`gpodder-sync`): `gpodder-sync.lua` for
-cliamp 2.5, and `gpodder-sync.wasm` for cliamp 3.0+.
+It keeps your subscriptions and listening progress in sync across devices (for example AntennaPod
+on Android and cliamp on desktop).
+
+## Compatibility
+
+This repo ships both plugin formats with the same plugin ID (`gpodder-sync`):
+
+- **cliamp 3.0+**: `gpodder-sync.wasm` (WebAssembly plugin)
+- **cliamp 2.5**: `gpodder-sync.lua` (Lua plugin)
 
 ## Features
 
-- **Sign in** with HTTP Basic auth, either from `config.toml` or interactively via `login`.
-- **Subscription sync** — pull remote subscription changes, push local adds/removes.
-- **First-run adoption** — imports subscriptions from *all* your devices on the first sync, so your
-  existing podcast library appears without manual setup.
-- **Position sync** — pushes a `play` action with the current position every **30 seconds** while
-  playing, and immediately on pause/stop, quit, and scrobble.
-- **Unified resume** — the streamed copy, the downloaded copy, and the gpodder.net position all
-  share one resume spot per episode; opening any of them resumes where you left off.
-- **Podcast source** — exposes synced feeds as a native `podcasts.toml` playlist
-  (`~/.config/cliamp/playlists/podcasts.toml`), browsable under **Local Playlists** in cliamp.
-- **Feed selection** — per-feed control over which subscriptions appear in cliamp with
-  `feed on|off`, without dropping the gpodder subscription.
-- **Download & play** — save an episode to disk with `download` (or `alt+d`), then switch to the
-  local copy when it lands.
-- **Auto-sync** — background timers keep subscriptions and queued actions in sync while cliamp runs.
-
-## Install
-
-```sh
-mkdir -p ~/.config/cliamp/plugins
-cp gpodder-sync.lua ~/.config/cliamp/plugins/
-cliamp plugins trust gpodder-sync
-```
-
-`cliamp plugins trust` records the SHA-256 of the plugin file in a `.trust.json` manifest next to
-the plugin. If you upgraded cliamp from a version without trust verification (before the trust
-system was introduced) — or the plugin file changed — the plugin is treated as untrusted and
-silently skipped on startup. In that case, approve it once and restart cliamp:
-
-```sh
-cliamp plugins trust --yes gpodder-sync
-```
-
-You can confirm the plugin is loading from `plugins.log` (look for `auto-sync enabled`) or with
-`cliamp plugins list` (TRUST column).
-
-Or install from the repository:
-
-```sh
-cliamp plugins install sollymay/cliamp-plugin-gpodder-sync
-```
+- **Subscription sync** (two-way) via the gPodder API.
+- **First-run adoption** of subscriptions from your other gpodder devices.
+- **Episode position sync** (`play` actions with position/total) so you can resume across devices.
+- **Unified resume** for streamed/downloaded episodes (local file paths map back to episode URLs).
+- **Podcast source generation** (`~/.config/cliamp/playlists/podcasts.toml`) from synced feeds.
+- **Download & play** episodes via `yt-dlp` (default) or `curl`.
+- **Auto-sync** + periodic flush/position reporting.
 
 ## Installation
 
 ### cliamp 3.0+ (WASM, recommended)
-
-Install the published WASM plugin (repo root contains `gpodder-sync.wasm`):
 
 ```sh
 cliamp plugins install sollymay/cliamp-plugin-gpodder-sync
 cliamp setup gpodder-sync
 ```
 
-After install/update, approve the plugin when prompted (or with `cliamp plugins trust gpodder-sync`).
-The WASM plugin declares `control`, `exec`, `fs`, `http`, `keymap`, and `credentials` permissions.
+If prompted, approve/trust the plugin. To re-approve after an update:
+
+```sh
+cliamp plugins trust gpodder-sync
+```
+
+The WASM plugin declares these permissions: `control`, `credentials`, `exec`, `fs`, `http`, `keymap`.
 
 ### cliamp 2.5 (Lua)
 
-Copy `gpodder-sync.lua` to `~/.config/cliamp/plugins/`:
+Copy `gpodder-sync.lua` into your cliamp plugins directory:
 
 ```sh
 mkdir -p ~/.config/cliamp/plugins
@@ -76,31 +51,15 @@ curl -fsSL https://raw.githubusercontent.com/sollymay/cliamp-plugin-gpodder-sync
   -o ~/.config/cliamp/plugins/gpodder-sync.lua
 ```
 
-Restart cliamp. The plugin registers automatically.
-
-Or copy from a local clone:
-
-```sh
-mkdir -p ~/.config/cliamp/plugins
-cp gpodder-sync.lua ~/.config/cliamp/plugins/
-cliamp plugins trust gpodder-sync
-```
-
-`cliamp plugins trust` records the SHA-256 of the plugin file in a `.trust.json` manifest next to
-the plugin. If you upgraded cliamp from a version without trust verification (before the trust
-system was introduced) — or the plugin file changed — the plugin is treated as untrusted and
-silently skipped on startup. In that case, approve it once and restart cliamp:
+Then trust and restart cliamp:
 
 ```sh
 cliamp plugins trust --yes gpodder-sync
 ```
 
-You can confirm the plugin is loading from `plugins.log` (look for `auto-sync enabled`) or with
-`cliamp plugins list` (TRUST column).
+## Configuration
 
-## Configure
-
-Credentials and options live in `config.toml` under `[plugins.gpodder-sync]`:
+Configure via `cliamp setup gpodder-sync` (cliamp 3) or in `config.toml`:
 
 ```toml
 [plugins.gpodder-sync]
@@ -108,113 +67,93 @@ username = "your-gpodder-username"
 password = "your-gpodder-password"
 
 # optional
-# server             = "https://gpodder.net"   # or a self-hosted gPodder server
-# device_id          = "cliamp-desktop"        # stable device identifier
-# device_name        = "cliamp on desktop"
-# sync_interval_secs = 3600                    # subscription auto-sync interval
-# flush_interval_secs = 300                    # queued-action retry interval
-# position_sync_secs = 30                      # how often live position is uploaded
-# auto_sync          = true
-# scrobble           = true                    # report play actions to gpodder.net
-# download_dir       = "~/Music/cliamp/gpodder" # where downloaded episodes land
-# downloader         = "yt-dlp"                # "yt-dlp" (default) or "curl"
+# server              = "https://gpodder.net"   # or a self-hosted gPodder API 2 server
+# device_id           = "cliamp-desktop"         # stable device identifier
+# device_name         = "cliamp on desktop"
+# auto_sync           = true
+# sync_interval_secs  = 3600
+# flush_interval_secs = 300
+# position_sync_secs  = 30
+# scrobble            = true                     # upload play/position actions
+# download_dir        = "~/.local/share/cliamp/podcasts"
+# downloader          = "yt-dlp"                 # "yt-dlp" (default) or "curl"
 ```
 
-Downloads run through cliamp's `exec` capability. `yt-dlp` is allowlisted by default; to use
-`curl` instead, add it to the allowlist in `config.toml`:
+Notes:
+- For cliamp 3 WASM, the password can be stored via setup credentials; `username`/other fields come from config.
+- `download_dir` must be a path cliamp allows the plugin to write to. If the configured path is not writable/allowed, the WASM plugin falls back to the default download directory.
 
-```toml
-[plugins]
-allowed_binaries = "curl"   # merged with the default yt-dlp/ffmpeg allowlist
-```
+## Commands
 
-If you'd rather not keep credentials in the config file, log in at runtime instead:
+Call commands from cliamp plugin commands/UI, or via CLI:
 
 ```sh
-cliamp plugins call gpodder-sync login your-username your-password
+cliamp plugins call gpodder-sync status
+cliamp plugins call gpodder-sync sync
 ```
 
-Credentials are then stored in the plugin's private store (owner-only permissions).
+Available commands:
 
-## Usage
+| Command | Description |
+|---|---|
+| `login [user] [pass]` | Verify/store credentials and log in |
+| `logout` | Clear stored credentials and local sync state |
+| `status` | Show config/sync state |
+| `sync` | Full two-way sync (subs + actions) and refresh podcast source |
+| `adopt` | Import subscriptions from your other gpodder devices |
+| `pull` / `push` | Subscription pull/push only |
+| `subscriptions` | List synced feed URLs |
+| `subscribe <url>` / `unsubscribe <url>` | Queue local subscription changes (then `sync`) |
+| `feeds` | List feeds and enabled state |
+| `feed on|off <url>` | Enable/disable a feed in the generated podcast source |
+| `playlist` | Refresh feed metadata and rewrite `podcasts.toml` |
+| `download [url]` | Download an episode (or current stream) and queue/play it locally |
+| `downloads` | List downloaded files |
+| `positions` | Show stored resume positions |
 
-```sh
-cliamp plugins call gpodder-sync login [user] [pass]   # verify credentials
-cliamp plugins call gpodder-sync adopt                 # pull subs from all your devices now
-cliamp plugins call gpodder-sync sync                  # full two-way subscription sync
-cliamp plugins call gpodder-sync subscriptions         # list synced feed URLs
-cliamp plugins call gpodder-sync subscribe <feed-url>  # add a subscription
-cliamp plugins call gpodder-sync unsubscribe <feed-url># remove a subscription
-cliamp plugins call gpodder-sync feeds                 # list feeds and their sync status
-cliamp plugins call gpodder-sync feed on <feed-url>    # include a feed in the podcast source
-cliamp plugins call gpodder-sync feed off <feed-url>   # exclude a feed from the podcast source
-cliamp plugins call gpodder-sync playlist              # rewrite podcasts.toml now
-cliamp plugins call gpodder-sync download <url>        # download an episode & play it (feed url = latest episode)
-cliamp plugins call gpodder-sync downloads             # list downloaded files
-cliamp plugins call gpodder-sync positions             # stored resume positions per episode
-cliamp plugins call gpodder-sync pull                  # fetch subscription changes only
-cliamp plugins call gpodder-sync push                  # upload pending subscription changes
-cliamp plugins call gpodder-sync status                # show config and sync state
-cliamp plugins call gpodder-sync logout                # clear credentials and local state
-```
+## Keybinds
 
-Inside cliamp: `ctrl+g` runs a sync, `ctrl+p` refreshes the podcast source, and `alt+d` downloads
-and plays the current episode. Browse your podcasts under **Local Playlists → podcasts**
-(`Esc` or `b`), then pick a feed to load its latest episodes.
+Default keybinds (cliamp 3 / WASM and Lua plugin):
+
+- `Alt+G` — sync now
+- `Alt+P` — refresh podcast source (`podcasts.toml`)
+- `Alt+D` — download & play current episode
+
+> Note: `Ctrl+G` / `Ctrl+P` are reserved by cliamp 3, so the plugin uses `Alt+G` / `Alt+P`.
 
 ## How it works
 
-The plugin speaks the gPodder API 2 protocol:
-
-- **Auth** — `POST /api/2/auth/<user>/login.json` with HTTP Basic auth.
-- **Device** — a stable device id (`cliamp-<hostname>` by default) is registered via
-  `POST /api/2/devices/<user>/<device>.json`; the server auto-creates it on first use.
-- **Subscriptions** — incremental two-way sync via
-  `GET/POST /api/2/subscriptions/<user>/<device>.json` with a `since` timestamp. The list and
-  timestamp live in the plugin store, so a fresh device pulls the full list on first sync.
-- **Adoption** — when cliamp has no synced subscriptions yet, `sync`/`adopt` enumerates the
-  device list (`GET /api/2/devices/<user>.json`), collects each device's subscriptions, and
-  queues the union for upload to the cliamp device.
-- **Episode actions** — `POST /api/2/episodes/<user>.json` pushes `play` actions carrying
-  position/total for episodes the user actually plays. Only episodes mapped to a known podcast
-  feed are reported, so local music files are ignored.
-- **Resume store** — playback position is recorded on every pause/stop/seek, on quit, and every
-  `position_sync_secs` while playing, keyed by the canonical episode URL. Downloads resolve back
-  to that URL through a local-file registry, so progress for the local copy updates the same
-  episode as the streamed version. When an episode opens, the plugin seeks to the stored spot
-  (skipped within the first 15 seconds or past 90% of the episode). Pulls from gpodder.net merge
-  into the same store with newest-timestamp-wins, so a position set on another device resumes
-  here too.
-- **Podcast source** — sync rewrites `podcasts.toml` with one `feed = true` track per enabled
-  feed. cliamp reads that as a native playlist source and resolves episodes itself. Feed titles
-  are cached from each feed's `<title>` (URL-derived fallback).
+- **Device**: registers a stable device ID (`cliamp-<hostname>` by default) with gpodder.
+- **Subscriptions**: incremental sync using gpodder subscription API with `since` timestamps.
+- **Episode actions**: uploads `play` actions (position/total) for known podcast episodes; local music files are ignored.
+- **Resume**: stores per-episode positions locally and merges server actions (newest timestamp wins). Positions below 15s are not uploaded (and not resumed) to avoid overwriting another device’s real progress.
+- **Downloads**: downloaded episode files are mapped back to the episode URL so progress stays unified.
 
 ## Notes
 
-- cliamp caps HTTP calls at 5 seconds; if an upload times out, the action is queued locally and
-  retried every `flush_interval_secs` and on `sync`, so positions are never lost.
-- Only public network addresses are reachable (`cliamp.http` blocks private/loopback), so a
-  self-hosted server must be publicly reachable.
-- `subscribe`/`unsubscribe` change the local list and queue the change; run `sync` to push it.
-- **cliamp 3.0+ (WASM):** install via `cliamp plugins install sollymay/cliamp-plugin-gpodder-sync` (ships `gpodder-sync.wasm` with the same plugin ID). Approve requested permissions on install/update.
-- **cliamp 2.5 (Lua):** use `gpodder-sync.lua`.
-- **Downloading** needs `yt-dlp` (default) or `curl`; it runs async via `cliamp.exec` and plays the file once finished. Files land in `~/.local/share/cliamp/podcasts/<feed-title>/` by default (override with `download_dir`). Because the plugin declares exec/control/fs/http/keymap (and credentials for WASM), re-approve after updating (`cliamp plugins trust gpodder-sync`).
-- **One copy per episode** — a registry of downloaded episodes (episode URL → file path) means
-  re-requesting a download that's already on disk just plays the cached file; deleting the file
-  re-downloads it on the next request.
-- The podcast source is rewritten after `sync`, `adopt`, `subscribe`, `unsubscribe`,
-  `feed on|off`, and once at startup. If cliamp is already running, open the provider browser
-  (`Esc`/`b`) or press `ctrl+p` to reload it.
+- gpodder.net/self-hosted server must be reachable from cliamp (cliamp HTTP blocks private/loopback addresses).
+- `subscribe`/`unsubscribe` update local state; run `sync` to push to the server.
+- Downloads require `yt-dlp` (default) or `curl` to be available/allowed by cliamp `exec` permissions.
+- If downloads fail with a permission/path error, set `download_dir` to a writable location.
 
 ## Development
 
-Single-file plugin, no external dependencies. cliamp loads plugins as one Lua file, so the code
-is organised as a sequence of small namespaced modules (see the header of `gpodder-sync.lua`),
-each owning a single concern: HTTP, subscriptions, actions, resume, playlist, downloads, and the
-cliamp wiring (commands, hooks, keybinds) at the end.
+- Lua plugin (cliamp 2.5): `gpodder-sync.lua`
+- WASM plugin source (cliamp 3.0+): `wasm/` (Go, ABI 1)
 
-Sandbox notes: no `io`/`os.execute`, so all network goes through `cliamp.http` and a pure-Lua
-base64 encoder provides Basic auth.
+Build WASM:
+
+```sh
+cd wasm
+cliamp plugins build .
+```
+
+Validate:
+
+```sh
+cliamp plugins check ./gpodder-sync.wasm
+cliamp plugins test ./gpodder-sync.wasm
+```
 
 ## License
 
