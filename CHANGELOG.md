@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.0.0] - 2026-12-15
+
+### Added
+
+- **cliamp 3.0+ WebAssembly plugin** (`gpodder-sync.wasm`) with the same `gpodder-sync` plugin ID, commands, keybinds, config fields, and sync behavior as the Lua plugin.
+- WASM build source in `wasm/` (Go, ABI 1) so the plugin can be rebuilt with `cliamp plugins build wasm`.
+
+### Compatibility
+
+- Keeps the original `gpodder-sync.lua` for cliamp 2.5 Lua plugin users.
+- The WASM port keeps the same plugin ID so config and plugin data remain associated with `gpodder-sync`.
+- Includes the merged sync fixes from 0.0.x: advance `actions_since` only on pulls, and skip position uploads below the resume threshold.
+
 ## [0.0.3] - 2026-08-15
 
 ### Fixed

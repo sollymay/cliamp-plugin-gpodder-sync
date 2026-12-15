@@ -23,12 +23,12 @@
 local p = plugin.register({
     name = "gpodder-sync",
     type = "hook",
-    version = "0.0.3",
+    version = "1.0.0",
     description = "Sync gpodder.net subscriptions, play history, progress and downloads for cliamp",
     permissions = { "keymap", "control", "exec" },
 })
 
-local USER_AGENT = "cliamp-gpodder-sync/0.0.3"
+local USER_AGENT = "cliamp-gpodder-sync/1.0.0"
 
 -- Tuning constants. Tune these in [plugins.gpodder-sync] config where noted.
 local STORE_LIMIT = 1000 -- max entries kept in any plugin store table

@@ -4,6 +4,10 @@ A [cliamp](https://docs.cliamp.stream/docs/cliamp/lua-plugins) plugin that conne
 [gpodder.net](https://gpodder.net) — or any [gPodder API 2](https://gpoddernet.readthedocs.io/en/latest/api/)
 compatible server — so your podcast subscriptions and listening position follow you across devices.
 
+Compatible with **cliamp 2.5 (Lua plugin)** and **cliamp 3.0+ (WebAssembly plugin)**.
+This repo ships both formats with the same plugin ID (`gpodder-sync`): `gpodder-sync.lua` for
+cliamp 2.5, and `gpodder-sync.wasm` for cliamp 3.0+.
+
 ## Features
 
 - **Sign in** with HTTP Basic auth, either from `config.toml` or interactively via `login`.
@@ -47,6 +51,52 @@ Or install from the repository:
 ```sh
 cliamp plugins install sollymay/cliamp-plugin-gpodder-sync
 ```
+
+## Installation
+
+### cliamp 3.0+ (WASM, recommended)
+
+Install the published WASM plugin (repo root contains `gpodder-sync.wasm`):
+
+```sh
+cliamp plugins install sollymay/cliamp-plugin-gpodder-sync
+cliamp setup gpodder-sync
+```
+
+After install/update, approve the plugin when prompted (or with `cliamp plugins trust gpodder-sync`).
+The WASM plugin declares `control`, `exec`, `fs`, `http`, `keymap`, and `credentials` permissions.
+
+### cliamp 2.5 (Lua)
+
+Copy `gpodder-sync.lua` to `~/.config/cliamp/plugins/`:
+
+```sh
+mkdir -p ~/.config/cliamp/plugins
+curl -fsSL https://raw.githubusercontent.com/sollymay/cliamp-plugin-gpodder-sync/main/gpodder-sync.lua \
+  -o ~/.config/cliamp/plugins/gpodder-sync.lua
+```
+
+Restart cliamp. The plugin registers automatically.
+
+Or copy from a local clone:
+
+```sh
+mkdir -p ~/.config/cliamp/plugins
+cp gpodder-sync.lua ~/.config/cliamp/plugins/
+cliamp plugins trust gpodder-sync
+```
+
+`cliamp plugins trust` records the SHA-256 of the plugin file in a `.trust.json` manifest next to
+the plugin. If you upgraded cliamp from a version without trust verification (before the trust
+system was introduced) — or the plugin file changed — the plugin is treated as untrusted and
+silently skipped on startup. In that case, approve it once and restart cliamp:
+
+```sh
+cliamp plugins trust --yes gpodder-sync
+```
+
+You can confirm the plugin is loading from `plugins.log` (look for `auto-sync enabled`) or with
+`cliamp plugins list` (TRUST column).
 
 ## Configure
 
@@ -146,13 +196,9 @@ The plugin speaks the gPodder API 2 protocol:
 - Only public network addresses are reachable (`cliamp.http` blocks private/loopback), so a
   self-hosted server must be publicly reachable.
 - `subscribe`/`unsubscribe` change the local list and queue the change; run `sync` to push it.
-- **Downloading** needs `yt-dlp` (default) or `curl`; it runs async (up to 30 min) via
-  `cliamp.exec` and plays the file once finished. Files land in
-  `~/Music/cliamp/gpodder/<feed-title>/` (override with `download_dir`). Because the plugin
-  declares `exec` and `control` permissions, re-approve it after updating
-  (`cliamp plugins trust gpodder-sync`). cliamp verifies plugin trust by file hash, so any change
-  to the plugin — or an upgrade from an older cliamp release that predates the trust system —
-  makes it untrusted until you run that command.
+- **cliamp 3.0+ (WASM):** install via `cliamp plugins install sollymay/cliamp-plugin-gpodder-sync` (ships `gpodder-sync.wasm` with the same plugin ID). Approve requested permissions on install/update.
+- **cliamp 2.5 (Lua):** use `gpodder-sync.lua`.
+- **Downloading** needs `yt-dlp` (default) or `curl`; it runs async via `cliamp.exec` and plays the file once finished. Files land in `~/.local/share/cliamp/podcasts/<feed-title>/` by default (override with `download_dir`). Because the plugin declares exec/control/fs/http/keymap (and credentials for WASM), re-approve after updating (`cliamp plugins trust gpodder-sync`).
 - **One copy per episode** — a registry of downloaded episodes (episode URL → file path) means
   re-requesting a download that's already on disk just plays the cached file; deleting the file
   re-downloads it on the next request.

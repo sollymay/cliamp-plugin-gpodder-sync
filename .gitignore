@@ -39,3 +39,9 @@ luac.out
 *.x86_64
 *.hex
 
+# Keep the distributable WASM plugin tracked
+!gpodder-sync.wasm
+
+
+# WASM build artifact inside source dir (root gpodder-sync.wasm is the distributable)
+wasm/gpodder-sync.wasm

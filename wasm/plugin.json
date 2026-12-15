@@ -1,0 +1,97 @@
+{
+  "abi": 1,
+  "id": "gpodder-sync",
+  "name": "gpodder-sync",
+  "version": "1.0.0",
+  "description": "Sync gpodder.net subscriptions, play history, progress and downloads for cliamp",
+  "permissions": [
+    "control",
+    "credentials",
+    "exec",
+    "fs",
+    "http",
+    "keymap"
+  ],
+  "events": [
+    "app.start",
+    "app.quit",
+    "playback.state",
+    "track.change",
+    "track.scrobble"
+  ],
+  "commands": [
+    "help",
+    "login",
+    "logout",
+    "sync",
+    "adopt",
+    "pull",
+    "push",
+    "subscriptions",
+    "subscribe",
+    "unsubscribe",
+    "feeds",
+    "feed",
+    "playlist",
+    "download",
+    "downloads",
+    "positions",
+    "status"
+  ],
+  "keys": {
+    "ctrl+g": "gpodder: sync",
+    "ctrl+p": "gpodder: podcasts",
+    "alt+d": "gpodder: download & play current"
+  },
+  "fields": [
+    {
+      "key": "username",
+      "label": "gpodder.net username"
+    },
+    {
+      "key": "password",
+      "label": "gpodder.net password",
+      "secret": true
+    },
+    {
+      "key": "server",
+      "label": "Server URL"
+    },
+    {
+      "key": "device_id",
+      "label": "Device ID"
+    },
+    {
+      "key": "device_name",
+      "label": "Device name"
+    },
+    {
+      "key": "auto_sync",
+      "label": "Auto sync (true/false)"
+    },
+    {
+      "key": "sync_interval_secs",
+      "label": "Sync interval (seconds)"
+    },
+    {
+      "key": "flush_interval_secs",
+      "label": "Flush interval (seconds)"
+    },
+    {
+      "key": "position_sync_secs",
+      "label": "Position sync interval (seconds)"
+    },
+    {
+      "key": "scrobble",
+      "label": "Upload play positions (true/false)"
+    },
+    {
+      "key": "download_dir",
+      "label": "Download directory"
+    },
+    {
+      "key": "downloader",
+      "label": "Downloader (yt-dlp or curl)"
+    }
+  ]
+}
