@@ -169,3 +169,7 @@ cliamp wiring (commands, hooks, keybinds) at the end.
 
 Sandbox notes: no `io`/`os.execute`, so all network goes through `cliamp.http` and a pure-Lua
 base64 encoder provides Basic auth.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
